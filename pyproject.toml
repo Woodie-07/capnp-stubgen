@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "capnp-stubgen"
+version = "0.1.0"
+description = "Type stubs (.pyi) for pycapnp schemas, including RPC interfaces, so editors and type checkers see real types"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["pycapnp>=2.0"]
+classifiers = ["Typing :: Typed", "Topic :: Software Development :: Code Generators"]
+
+[project.urls]
+Repository = "https://github.com/Woodie-07/capnp-stubgen"
+
+[project.optional-dependencies]
+test = ["pytest", "pyright", "mypy"]
+
+[project.scripts]
+capnp-stubgen = "capnp_stubgen.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+capnp_stubgen = ["base_stubs/capnp/*.pyi", "base_stubs/capnp/lib/*.pyi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
