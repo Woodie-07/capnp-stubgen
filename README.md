@@ -14,7 +14,7 @@ server sees `Unknown` for everything. This tool reads your schemas with pycapnp'
 that match what the runtime will produce. It also ships stubs for pycapnp's core API (`capnp.*`).
 
 ```console
-$ pip install capnp-stubgen
+$ pip install pycapnp-stubgen
 $ capnp-stubgen schemas/calc.capnp -I schemas -o typings
 ```
 

@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "capnp-stubgen"
+name = "pycapnp-stubgen"
 version = "0.1.0"
 description = "Type stubs (.pyi) for pycapnp schemas, including RPC interfaces, so editors and type checkers see real types"
 readme = "README.md"
