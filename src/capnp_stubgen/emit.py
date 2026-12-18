@@ -262,13 +262,18 @@ class Emitter:
             self.line(f"def as_reader(self) -> {self.ref(me, 'Reader')}: ...")
             self.line("def copy(self, num_first_segment_words: _b.int | None = None, "
                       f"allocate_seg_callable: _t.Callable[[_b.int], _t.Any] | None = None) -> {self.ref(me, 'Builder')}: ...")
-            self.init_overloads(fields, dynamic)
+            self.init_overloads(s, fields, dynamic)
             if dynamic:
                 self.line("def __getattr__(self, name: _b.str) -> _t.Any: ...")
                 self.line("def __setattr__(self, name: _b.str, value: _t.Any) -> None: ...")
 
     def builder_field(self, f: m.Field) -> None:
         get, put = self.build_t(f.type), self.in_t(f.type)
+        if f.in_union and isinstance(f.type, m.Named) and f.type.kind == "struct":
+            # Assigning a dict to a struct-typed union member that is not the active one raises KjException
+            # ("union member which is not currently initialized"); a Builder / Reader is fine, and so is
+            # new_message(member={...}).  Use init("member") to select the member and get its builder.
+            put = f"{self.ref(f.type, 'Builder')} | {self.ref(f.type, 'Reader')}"
         if get == put:
             self.line(f"{f.name}: {get}")
             return
@@ -277,7 +282,7 @@ class Emitter:
         self.line(f"@{f.name}.setter")
         self.line(f"def {f.name}(self, value: {put}) -> None: ...")
 
-    def init_overloads(self, fields: list[m.Field], dynamic: bool) -> None:
+    def init_overloads(self, s: m.Struct, fields: list[m.Field], dynamic: bool) -> None:
         inits: list[str] = []
         for f in fields:
             if isinstance(f.type, m.ListOf):
@@ -286,6 +291,20 @@ class Emitter:
                 inits.append(
                     f"def init(self, field: _t.Literal[{f.name!r}], size: None = None) -> {self.build_t(f.type)}: ..."
                 )
+            elif isinstance(f.type, m.Prim) and f.type.kind in ("text", "data"):
+                # Reserves ``size`` bytes and returns them zero-filled (and selects the member in a union).
+                ret = "_b.str" if f.type.kind == "text" else "_b.bytes"
+                inits.append(f"def init(self, field: _t.Literal[{f.name!r}], size: _b.int) -> {ret}: ...")
+            # init() on a primitive, Void, enum or interface field raises KjException, so no overload exists.
+            if s.which_enum_path is not None and f.in_union and is_safe_identifier(f.name):
+                member = f.name[:1].upper() + f.name[1:] if s.which_enum_capitalised else f.name
+                enum = self.ref(m.Named("struct", self.mod.name, s.which_enum_path))
+                if isinstance(f.type, m.ListOf):
+                    inits.append(f"def init(self, field: _t.Literal[{enum}.{member}], size: _b.int) -> {self.build_t(f.type)}: ...")
+                elif isinstance(f.type, m.Named) and f.type.kind == "struct":
+                    inits.append(
+                        f"def init(self, field: _t.Literal[{enum}.{member}], size: None = None) -> {self.build_t(f.type)}: ..."
+                    )
         if dynamic:
             inits.append("def init(self, field: _b.str, size: _b.int | None = None) -> _t.Any: ...")
         if len(inits) == 1:

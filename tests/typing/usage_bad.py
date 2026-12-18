@@ -2,6 +2,8 @@ from typing import Any
 import calc_capnp
 from calc_capnp import Calculator, Value
 import capnp
+import unions_capnp as un
+import optcfg_capnp as oc
 
 msg = calc_capnp.Point.new_message()
 
@@ -48,3 +50,20 @@ class WrongParam(Calculator.Server):
 class WrongReturn(Calculator.Server):
     async def single(self, a: int, _context: Any, **kwargs: Any) -> str:  # E23 result is Int32
         return "x"
+
+
+def unions_bad() -> None:
+    m = un.Sh.new_message()
+    m.init("num")  # E24 init() on a primitive member raises KjException
+    m.init("none")  # E25 ... and on a Void member
+    m.init("kind")  # E26 ... and on an enum member
+    m.pt = {"x": 1}  # E27 a dict into a union member that is not active raises KjException
+    m.init(un.Sh.Grp.p)  # E28 the group's enum belongs to the group builder, not its parent
+    m.grp.init(un.Sh.Grp.a)  # E29 a primitive member of the group
+    un.OnlyU.new_message().init(un.OnlyU.Union.Lit)  # E30 a primitive member via the enum
+
+
+def which_bad(cfg: oc.OptionalDeviceConfig.Reader, sh: un.Sh.Reader) -> None:
+    cfg.which("deviceId")  # E31 this struct has no union of its own (KjException); use cfg.deviceId.which
+    cfg.which  # E32 same: only the groups have a union
+    sh.which("num")  # E33 which() takes no arguments

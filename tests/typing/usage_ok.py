@@ -7,6 +7,8 @@ from typing import Any
 import capnp
 import calc_capnp
 import uses_capnp
+import unions_capnp as un
+import optcfg_capnp as oc
 from sub import other_capnp
 
 if t.TYPE_CHECKING:
@@ -116,7 +118,45 @@ def other() -> None:
     check(h.r.v == 1, "cross-file struct")
 
 
+def unions() -> None:
+    m = un.Sh.new_message()
+    m.init("pt").x = 1  # struct member: init() selects it and returns its builder
+    check(m.which == "pt", "init selects the member")
+    m.init("ls", 3)[0] = 5  # list member: init() takes a size
+    check(m.which == "ls", "init list member")
+    m.grp.init("p").x = 2  # a member of a group's union
+    check(m.grp.which == "p", "group member")
+    m.grp.init(un.Sh.Grp.p).x = 3  # ... or via the group's which-enum
+    m.num = 4  # primitive / Void / enum members are selected by assignment
+    check(m.which == "num", "assign selects the member")
+    m.none = None
+    m.kind = "k1"
+    check(len(m.init("text", 5)) == 5, "init(text, size) reserves space")
+    check(m.which == "text", "init text selects the member")
+    m.pt = un.Pt.new_message(x=9)  # a Builder / Reader may be assigned (a dict may not, see usage_bad)
+    m.pt = un.Pt.new_message(x=9).as_reader()
+    un.Sh.new_message(pt={"x": 1})  # ... but a dict is fine in new_message()
+    o = un.OnlyU.new_message()
+    o.init(un.OnlyU.Union.Sub).x = 5  # struct holding nothing but a union: init() takes the Union enum
+    check(o.which == un.OnlyU.Union.Sub, "which-enum init")
+
+
+def optional_groups() -> None:
+    b = oc.OptionalDeviceConfig.new_message()
+    b.deviceId.val = "dev-1"
+    cfg = b.as_reader()
+    # a struct whose unions live in groups: ask the *group* which member is active
+    check(cfg.running.which == "none", "unset union defaults to its first member")
+    check(cfg.deviceId.which == "val", "which on the group")
+    check(cfg.deviceId.which() == "val", "which() returns the member name as a str")
+    name: str = cfg.deviceId.which()
+    devid = cfg.deviceId.val if cfg.deviceId.which == "val" else None
+    check(devid == "dev-1" and name == "val", "member access")
+
+
 structs()
 other()
+unions()
+optional_groups()
 asyncio.run(capnp.run(main()))
 print("usage_ok: all runtime checks passed")

@@ -34,3 +34,8 @@ def group_class_name(field_name: str) -> str:
     so the stub class gets an underscore name that cannot be mistaken for a runtime attribute.
     """
     return f"_{field_name[:1].upper()}{field_name[1:]}_Group"
+
+
+def group_attr_name(field_name: str) -> str:
+    """The attribute pycapnp puts on the parent struct for group ``opt``: ``Opt``."""
+    return field_name[:1].upper() + field_name[1:]

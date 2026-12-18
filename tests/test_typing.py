@@ -16,7 +16,7 @@ from capnp_stubgen.api import base_stub_files, write_stubs
 HERE = Path(__file__).parent
 SCHEMAS = HERE / "schemas"
 USAGE = HERE / "typing"
-FILES = ["calc.capnp", "uses.capnp", "edge.capnp"]
+FILES = ["calc.capnp", "uses.capnp", "edge.capnp", "unions.capnp", "optcfg.capnp"]
 
 
 @pytest.fixture(scope="module")

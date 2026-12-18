@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import model as m
-from .naming import group_class_name, module_name_for
+from .naming import group_attr_name, group_class_name, module_name_for
 
 NO_DISCRIMINANT = 0xFFFF
 
@@ -195,7 +195,7 @@ class Loader:
         struct = m.Struct(name=name, path=path, is_group=is_group, is_results=is_results,
                           stub_only=stub_only or is_group)
         struct.has_union = schema.node.struct.discriminantCount > 0
-        struct.fields, groups = self._fields(schema, path)
+        struct.fields, groups = self._fields(schema, path, parent_is_runtime_module=not struct.stub_only)
         struct.nested = list(groups)
         struct.groups = self._group_attrs(schema)
         if schema.union_fields and not schema.non_union_fields:
@@ -203,6 +203,8 @@ class Loader:
             struct.union_enum = [
                 (f.name[:1].upper() + f.name[1:], f.discriminantValue) for f in schema.node.struct.fields
             ]
+            if not struct.stub_only:
+                struct.which_enum_path, struct.which_enum_capitalised = path + ("Union",), True
         if obj is not None:
             struct.nested += self._nested(schema, obj, path)
         return struct
@@ -220,7 +222,9 @@ class Loader:
                 attrs.append(m.GroupAttr(name, [(f.name, f.discriminantValue) for f in gnode.fields]))
         return attrs
 
-    def _fields(self, schema: Any, path: tuple[str, ...]) -> tuple[list[m.Field], list[m.Struct]]:
+    def _fields(
+        self, schema: Any, path: tuple[str, ...], parent_is_runtime_module: bool = False
+    ) -> tuple[list[m.Field], list[m.Struct]]:
         fields: list[m.Field] = []
         groups: list[m.Struct] = []
         for f in schema.fields_list:
@@ -228,7 +232,11 @@ class Loader:
             in_union = proto.discriminantValue != NO_DISCRIMINANT
             if proto.which() == "group":
                 gname = group_class_name(proto.name)  # stub-only name: not an attribute at runtime
-                groups.append(self._struct(f.schema, gname, path + (gname,), None, is_group=True))
+                group = self._struct(f.schema, gname, path + (gname,), None, is_group=True)
+                if parent_is_runtime_module and f.schema.node.struct.discriminantCount > 0:
+                    # pycapnp exposes the group's union as ``<Parent>.<Group>`` (an enum); init() accepts its members
+                    group.which_enum_path = path + (group_attr_name(proto.name),)
+                groups.append(group)
                 ftype: m.TypeRef = m.Named("struct", self._module_name(), path + (gname,))
             else:
                 ftype = self._type(proto.slot.type, lambda f=f: f.schema)

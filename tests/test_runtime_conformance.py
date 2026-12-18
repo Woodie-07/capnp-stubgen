@@ -18,8 +18,8 @@ from capnp_stubgen.api import base_stub_files
 
 HERE = Path(__file__).parent
 SCHEMAS = HERE / "schemas"
-FILES = ["calc.capnp", "uses.capnp", "edge.capnp", "consts.capnp"]
-MODULES = ["calc_capnp", "uses_capnp", "edge_capnp", "consts_capnp", "sub.other_capnp"]
+FILES = ["calc.capnp", "uses.capnp", "edge.capnp", "consts.capnp", "unions.capnp", "optcfg.capnp"]
+MODULES = ["calc_capnp", "uses_capnp", "edge_capnp", "consts_capnp", "unions_capnp", "optcfg_capnp", "sub.other_capnp"]
 
 
 @pytest.fixture(scope="module")

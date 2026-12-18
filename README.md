@@ -59,6 +59,13 @@ Found by probing pycapnp 2.2.4 while building this; each is enforced by the stub
 * **Awaiting is not the only way to misuse a promise:** touching a *primitive* result field on a promise
   (`cap.add(...).sum`) or on a pipelined struct **aborts the interpreter** (uncaught C++ exception). Promises therefore
   declare only struct- and interface-typed fields.
+* **`init("member")` only works for struct, list, group, `Text` and `Data` members.** On a primitive, `Void` or enum
+  member it raises `KjException`; select those by assignment (`msg.num = 3`). `init` also accepts the owning builder's
+  which-enum in place of the name (`o.init(Shape.Union.Sub)`, `msg.grp.init(Shape.Grp.p)`). All of this is typed.
+* **Assigning a dict to a struct-typed union member that isn't the active one raises** ("union member which is not
+  currently initialized"), while a Builder/Reader, `new_message(member={...})`, and `init("member")` all work. The
+  stubs therefore reject `msg.pt = {...}`. This is slightly stricter than the runtime, which accepts the dict once
+  the member is already active; use `msg.pt.x = ...` or `init` there.
 * `Struct.from_bytes(...)` returns a *context manager*, but `from_bytes_packed(...)` returns the reader directly.
 * `init_resizable_list` aborts the interpreter unless the list's elements are structs.
 * Enum fields read back as `_DynamicEnum` (equal to both the name and the ordinal), not `str`.
@@ -69,7 +76,7 @@ Found by probing pycapnp 2.2.4 while building this; each is enforced by the stub
 
 * **Generics** are not supported: type parameters become `Any` (the output is valid, just loose).
 * Struct arguments given as dicts are typed `Mapping[str, Any]`; keys are not checked (no TypedDict yet).
-* `which` cannot narrow the union members to a single type; `init(<which-enum member>)` is not modelled.
+* `which` cannot narrow the union members to a single type.
 * Unimplemented `Server` methods are not reported (a method may be spelled two ways, so neither can be abstract).
 * Fields / methods whose names are Python keywords or collide with builder members (`schema`, `which`, `init`, ...)
   are only reachable dynamically (`__getattr__` fallback), so they are `Any`.
@@ -86,6 +93,8 @@ Found by probing pycapnp 2.2.4 while building this; each is enforced by the stub
   phantom method, ...) to confirm it fails when it should.
 * **Type checking:** a valid-usage file passes pyright and mypy with zero errors; a file of 23 deliberate mistakes
   (including the three that crash at runtime) is rejected line by line by both.
+* **Runtime facts:** `tests/test_runtime_facts.py` pins each pycapnp quirk the stubs depend on (aborts, `init` rules,
+  async servers, ...), so a pycapnp release that changes one is noticed.
 * **Execution:** that same valid-usage file is *run* against real pycapnp, over a real RPC connection.
 
 ## Layout

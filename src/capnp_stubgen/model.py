@@ -66,6 +66,10 @@ class Struct:
     nested: list["Decl"] = field(default_factory=list)
     has_union: bool = False
     groups: list[GroupAttr] = field(default_factory=list)
+    # Enum class (path inside the module) whose members ``init()`` accepts in place of a field name, and
+    # whether its member names are the field names capitalised (``Union``) or as written (a group's enum).
+    which_enum_path: tuple[str, ...] | None = None
+    which_enum_capitalised: bool = False
     # Members of the ``Union`` enum pycapnp adds when a struct consists of nothing but an unnamed union.
     union_enum: list[tuple[str, int]] | None = None
     is_group: bool = False
